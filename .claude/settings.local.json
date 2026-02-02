@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir:*)",
+      "Bash(tree:*)",
+      "Bash(xargs:*)",
+      "Bash(.mvnw.cmd clean package:*)",
+      "Bash(./mvnw.cmd clean package:*)",
+      "Bash(java -version:*)",
+      "Bash(curl:*)",
+      "Bash(docker logs:*)",
+      "Bash(docker ps:*)",
+      "Bash(findstr:*)",
+      "Bash(Select-String -Pattern \"Exception|Error|Caused\" -Context 0,2)",
+      "Bash(docker inspect:*)"
+    ]
+  }
+}
