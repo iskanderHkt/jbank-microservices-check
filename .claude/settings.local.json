@@ -12,7 +12,8 @@
       "Bash(docker ps:*)",
       "Bash(findstr:*)",
       "Bash(Select-String -Pattern \"Exception|Error|Caused\" -Context 0,2)",
-      "Bash(docker inspect:*)"
+      "Bash(docker inspect:*)",
+      "Bash(echo:*)"
     ]
   }
 }

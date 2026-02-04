@@ -23,18 +23,6 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
     enabled: true
 
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      timeout: 2000ms
-  mongodb:
-    host: ${MONGO_HOST:localhost}
-    port: ${MONGO_PORT:27017}
-    database: fraud_db
-    representation:
-      uuid: standard
-
   cloud:
     consul:
       host: ${CONSUL_HOST:localhost}
@@ -63,19 +51,3 @@ management:
 logging:
   level:
     kg.ademity.transaction_service: DEBUG
-
-# Fraud Detection configuration
-fraud:
-  rules:
-    critical-amount-threshold: 50000
-    large-amount-threshold: 10000
-    night-start-hour: 2
-    night-end-hour: 5
-    high-velocity-threshold: 6
-    extreme-velocity-threshold: 11
-    velocity-window-minutes: 60
-    unusual-amount-multiplier: 3
-    unusual-amount-days: 30
-  scoring:
-    block-threshold: 10
-    review-threshold: 5

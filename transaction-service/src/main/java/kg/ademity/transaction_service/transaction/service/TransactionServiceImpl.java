@@ -3,10 +3,9 @@ package kg.ademity.transaction_service.transaction.service;
 import kg.ademity.transaction_service.transaction.client.AccountClient;
 import kg.ademity.transaction_service.transaction.client.dto.DebitCreditRequest;
 import kg.ademity.transaction_service.transaction.client.dto.DebitCreditResponse;
-import kg.ademity.transaction_service.fraud.exception.TransactionBlockedException;
-import kg.ademity.transaction_service.fraud.model.FraudCheckResult;
-import kg.ademity.transaction_service.fraud.model.FraudDecision;
-import kg.ademity.transaction_service.fraud.service.FraudDetectionService;
+import kg.ademity.transaction_service.transaction.client.fraud.FraudCheckRequest;
+import kg.ademity.transaction_service.transaction.client.fraud.FraudCheckResponse;
+import kg.ademity.transaction_service.transaction.client.fraud.FraudClient;
 import kg.ademity.transaction_service.transaction.dto.request.TransactionDepositRequest;
 import kg.ademity.transaction_service.transaction.dto.request.TransactionWithdrawRequest;
 import kg.ademity.transaction_service.transaction.dto.request.TransferRequest;
@@ -17,6 +16,7 @@ import kg.ademity.transaction_service.transaction.entity.TransactionType;
 import kg.ademity.transaction_service.transaction.exception.AccountNotFoundException;
 import kg.ademity.transaction_service.transaction.exception.InsufficientFundsException;
 import kg.ademity.transaction_service.transaction.exception.SameAccountTransferException;
+import kg.ademity.transaction_service.transaction.exception.TransactionBlockedException;
 import kg.ademity.transaction_service.transaction.mapper.TransactionMapper;
 import kg.ademity.transaction_service.transaction.repo.TransactionRepository;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +31,7 @@ import org.springframework.data.domain.Sort;
 import kg.ademity.transaction_service.transaction.dto.request.TransactionFilterRequest;
 import kg.ademity.transaction_service.transaction.exception.TransactionNotFoundException;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -42,8 +43,11 @@ public class TransactionServiceImpl implements TransactionService {
 
     private final TransactionRepository transactionRepository;
     private final TransactionMapper transactionMapper;
-    private final AccountClient accountClient;  // Feign вместо прямого Repository
-    private final FraudDetectionService fraudDetectionService;
+    private final AccountClient accountClient;
+    private final FraudClient fraudClient;
+
+    // Days for average calculation (should match fraud-service config)
+    private static final int UNUSUAL_AMOUNT_DAYS = 30;
 
     @Override
     @Transactional
@@ -51,30 +55,43 @@ public class TransactionServiceImpl implements TransactionService {
         log.info("Processing transfer: {} -> {}, amount: {}",
                 request.fromAccountId(), request.toAccountId(), request.amount());
 
-        // Валидация: нельзя переводить самому себе
+        // Validation: cannot transfer to self
         if (request.fromAccountId().equals(request.toAccountId())) {
             throw new SameAccountTransferException();
         }
 
-        // Проверка существования счетов через Feign
+        // Check account existence via Feign
         validateAccountExists(request.fromAccountId());
         validateAccountExists(request.toAccountId());
         validateAccountActive(request.fromAccountId());
         validateAccountActive(request.toAccountId());
 
-        // Генерируем ID транзакции заранее для fraud check
+        // Generate transaction ID before fraud check
         UUID transactionId = UUID.randomUUID();
+        LocalDateTime now = LocalDateTime.now();
 
-        // FRAUD CHECK
-        FraudCheckResult fraudResult = fraudDetectionService.checkTransaction(
+        // Compute data for fraud-service (it doesn't have access to our repository)
+        boolean isNewRecipient = !transactionRepository.existsPreviousTransfer(
+                request.fromAccountId(), request.toAccountId());
+
+        BigDecimal averageAmount = transactionRepository.calculateAverageTransferAmount(
+                request.fromAccountId(), now.minusDays(UNUSUAL_AMOUNT_DAYS));
+
+        // FRAUD CHECK via Feign
+        FraudCheckRequest fraudRequest = new FraudCheckRequest(
                 transactionId,
                 request.fromAccountId(),
                 request.toAccountId(),
-                request.amount()
+                request.amount(),
+                isNewRecipient,
+                averageAmount,
+                now
         );
 
-        if (fraudResult.decision() == FraudDecision.BLOCKED) {
-            // Сохраняем транзакцию как BLOCKED
+        FraudCheckResponse fraudResult = fraudClient.checkTransaction(fraudRequest);
+
+        if (fraudResult.decision() == FraudCheckResponse.FraudDecision.BLOCKED) {
+            // Save transaction as BLOCKED
             Transaction blockedTx = Transaction.builder()
                     .id(transactionId)
                     .fromAccountId(request.fromAccountId())
@@ -89,10 +106,9 @@ public class TransactionServiceImpl implements TransactionService {
             throw new TransactionBlockedException(fraudResult);
         }
 
-        // Если MANUAL_REVIEW - пока пропускаем (можно добавить логику позже)
-        // В production: создавать транзакцию в статусе PENDING_REVIEW
+        // If MANUAL_REVIEW - allow for now (can add PENDING_REVIEW status later)
 
-        // Атомарное списание через Feign
+        // Atomic debit via Feign
         DebitCreditResponse debitResult = accountClient.debit(
                 request.fromAccountId(),
                 new DebitCreditRequest(request.amount())
@@ -105,20 +121,20 @@ public class TransactionServiceImpl implements TransactionService {
                     accountClient.getAccount(request.fromAccountId()).balance());
         }
 
-        // Атомарное пополнение через Feign
+        // Atomic credit via Feign
         DebitCreditResponse creditResult = accountClient.credit(
                 request.toAccountId(),
                 new DebitCreditRequest(request.amount())
         );
 
         if (!creditResult.success()) {
-            // Rollback: возвращаем деньги на исходный счёт
+            // Rollback: return money to source account
             log.error("Credit failed, rolling back debit for account {}", request.fromAccountId());
             accountClient.credit(request.fromAccountId(), new DebitCreditRequest(request.amount()));
             throw new RuntimeException("Failed to credit account: " + creditResult.message());
         }
 
-        // Создаём запись о транзакции
+        // Create transaction record
         Transaction transaction = Transaction.builder()
                 .id(transactionId)
                 .fromAccountId(request.fromAccountId())

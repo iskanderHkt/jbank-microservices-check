@@ -117,6 +117,34 @@ services:
       - "traefik.http.routers.user-service.rule=PathPrefix(`/api/users`) || PathPrefix(`/api/accounts`)"
       - "traefik.http.services.user-service.loadbalancer.server.port=8081"
 
+  fraud-service:
+    build:
+      context: ./fraud-service
+      dockerfile: Dockerfile
+    container_name: jbank-fraud-service
+    ports:
+      - "8083:8083"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MONGO_HOST: mongodb
+      MONGO_PORT: 27017
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+    depends_on:
+      redis:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+    networks:
+      - jbank-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.fraud-service.rule=PathPrefix(`/api/fraud`) || PathPrefix(`/api/admin/fraud`)"
+      - "traefik.http.services.fraud-service.loadbalancer.server.port=8083"
+
   transaction-service:
     build:
       context: ./transaction-service
@@ -129,28 +157,22 @@ services:
       DB_PORT: 5432
       DB_USER: admin
       DB_PASSWORD: admin
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      MONGO_HOST: mongodb
-      MONGO_PORT: 27017
       CONSUL_HOST: consul
       CONSUL_PORT: 8500
     depends_on:
       postgres-transaction:
         condition: service_healthy
-      redis:
-        condition: service_healthy
-      mongodb:
-        condition: service_healthy
       consul:
         condition: service_healthy
       user-service:
+        condition: service_started
+      fraud-service:
         condition: service_started
     networks:
       - jbank-network
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.transaction-service.rule=PathPrefix(`/api/transactions`) || PathPrefix(`/api/admin/fraud`)"
+      - "traefik.http.routers.transaction-service.rule=PathPrefix(`/api/transactions`)"
       - "traefik.http.services.transaction-service.loadbalancer.server.port=8082"
 
   # ============ API GATEWAY ============
@@ -173,6 +195,7 @@ services:
       - jbank-network
     depends_on:
       - user-service
+      - fraud-service
       - transaction-service
 
 volumes:
