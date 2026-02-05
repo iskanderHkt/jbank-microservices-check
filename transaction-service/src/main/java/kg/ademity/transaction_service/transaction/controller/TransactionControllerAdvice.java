@@ -1,19 +1,15 @@
 package kg.ademity.transaction_service.transaction.controller;
 
-import kg.ademity.transaction_service.fraud.dto.FraudErrorResponse;
-import kg.ademity.transaction_service.fraud.exception.TransactionBlockedException;
-import kg.ademity.transaction_service.fraud.model.FraudCheckResult;
+import kg.ademity.transaction_service.transaction.client.fraud.FraudCheckResponse;
 import kg.ademity.transaction_service.transaction.dto.response.ErrorResponse;
-import kg.ademity.transaction_service.transaction.exception.InsufficientFundsException;
+import kg.ademity.transaction_service.transaction.dto.response.FraudErrorResponse;
+import kg.ademity.transaction_service.transaction.exception.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import kg.ademity.transaction_service.transaction.exception.AccountNotFoundException;
-import kg.ademity.transaction_service.transaction.exception.TransactionNotFoundException;
-import kg.ademity.transaction_service.transaction.exception.SameAccountTransferException;
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
@@ -47,14 +43,14 @@ public class TransactionControllerAdvice {
     @ExceptionHandler(TransactionBlockedException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public FraudErrorResponse handleTransactionBlocked(TransactionBlockedException e) {
-        FraudCheckResult result = e.getFraudCheckResult();
+        FraudCheckResponse result = e.getFraudCheckResponse();
         return new FraudErrorResponse(
                 403,
                 "Transaction blocked by fraud detection system",
-                result.decision(),
+                result.decision().name(),
                 result.totalScore(),
-                result.getActiveRules().stream()
-                        .map(r -> r.ruleType().name() + " (" + r.score() + " points)")
+                result.triggeredRules().stream()
+                        .map(r -> r.ruleType() + " (" + r.score() + " points)")
                         .toList(),
                 LocalDateTime.now()
         );

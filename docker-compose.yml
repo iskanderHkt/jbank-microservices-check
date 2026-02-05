@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # ============ INFRASTRUCTURE ============
 
@@ -190,7 +188,7 @@ services:
       - "80:80"
       - "8080:8080"  # Dashboard
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:ro
     networks:
       - jbank-network
     depends_on:

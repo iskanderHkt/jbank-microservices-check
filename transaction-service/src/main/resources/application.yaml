@@ -37,7 +37,7 @@ spring:
         config:
           default:
             connect-timeout: 5000
-            read-timeout: 5000
+            read-timeout: 30000
 
 management:
   endpoints:
