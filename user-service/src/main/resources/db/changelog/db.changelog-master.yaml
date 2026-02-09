@@ -7,3 +7,5 @@ databaseChangeLog:
       file: db/changelog/changes/v1.2.0-create-accounts-table.sql
   - include:
       file: db/changelog/changes/v1.3.0-account-number-sequence.sql
+  - include:
+      file: db/changelog/changes/v1.4.0-create-account-limits-table.sql

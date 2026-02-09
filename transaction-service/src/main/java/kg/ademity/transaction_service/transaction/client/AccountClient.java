@@ -4,6 +4,7 @@ import kg.ademity.transaction_service.transaction.client.dto.AccountClientFallba
 import kg.ademity.transaction_service.transaction.client.dto.AccountResponse;
 import kg.ademity.transaction_service.transaction.client.dto.DebitCreditRequest;
 import kg.ademity.transaction_service.transaction.client.dto.DebitCreditResponse;
+import kg.ademity.transaction_service.transaction.dto.response.AccountLimitsResponse;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
 
@@ -40,4 +41,10 @@ public interface AccountClient {
     DebitCreditResponse credit(
             @PathVariable UUID accountId,
             @RequestBody DebitCreditRequest request);
+
+    /**
+     * Получение лимитов для счета
+     */
+    @GetMapping("/api/accounts/{accountId}/limits")
+    AccountLimitsResponse getLimits(@PathVariable UUID accountId);
 }

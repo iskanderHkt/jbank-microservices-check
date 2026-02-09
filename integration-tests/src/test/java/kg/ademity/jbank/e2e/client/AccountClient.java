@@ -2,10 +2,7 @@ package kg.ademity.jbank.e2e.client;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import kg.ademity.jbank.e2e.config.TestConfig;
-import kg.ademity.jbank.e2e.dto.AccountDto;
-import kg.ademity.jbank.e2e.dto.CreateAccountRequest;
-import kg.ademity.jbank.e2e.dto.DepositRequest;
-import kg.ademity.jbank.e2e.dto.WithdrawRequest;
+import kg.ademity.jbank.e2e.dto.*;
 
 import java.math.BigDecimal;
 import java.net.http.HttpResponse;
@@ -60,5 +57,22 @@ public class AccountClient extends BaseClient {
 
     public void deleteAccount(UUID accountId) {
         delete("/" + accountId);
+    }
+
+    // ==================== LIMITS ====================
+
+    public AccountLimitsDto getLimits(UUID accountId) {
+        return get("/" + accountId + "/limits", AccountLimitsDto.class);
+    }
+
+    public AccountLimitsDto updateLimits(UUID accountId, BigDecimal singleTxLimit, BigDecimal dailyLimit) {
+        return put("/" + accountId + "/limits",
+                new UpdateLimitsRequest(singleTxLimit, dailyLimit),
+                AccountLimitsDto.class);
+    }
+
+    public HttpResponse<String> updateLimitsRaw(UUID accountId, BigDecimal singleTxLimit, BigDecimal dailyLimit) {
+        return putRaw("/" + accountId + "/limits",
+                new UpdateLimitsRequest(singleTxLimit, dailyLimit));
     }
 }

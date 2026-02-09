@@ -12,7 +12,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("Account Service E2E Tests")
-class AccountFlowIT extends BaseIT {
+class AccountFlowTest extends BaseTest {
 
     private UserDto testUser;
 

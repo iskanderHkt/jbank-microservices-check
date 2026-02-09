@@ -12,7 +12,7 @@ import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("Transfer Flow E2E Tests - Full Path: User -> Account -> Transaction -> Fraud")
-class TransferFlowIT extends BaseIT {
+class TransferFlowTest extends BaseTest {
 
     private UserDto sender;
     private UserDto receiver;

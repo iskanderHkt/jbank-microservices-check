@@ -13,7 +13,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("Full Journey E2E Test - Complete User Story")
-class FullJourneyIT extends BaseIT {
+class FullJourneyTest extends BaseTest {
 
     @Test
     @DisplayName("Complete banking journey: register -> create accounts -> deposit -> transfer -> verify")

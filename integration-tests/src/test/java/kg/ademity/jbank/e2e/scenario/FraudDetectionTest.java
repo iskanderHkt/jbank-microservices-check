@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("Fraud Detection E2E Tests - Verifies Transaction -> Fraud Service Integration")
-class FraudDetectionIT extends BaseIT {
+class FraudDetectionTest extends BaseTest {
 
     private UserDto sender;
     private UserDto receiver;

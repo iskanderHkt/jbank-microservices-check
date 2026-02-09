@@ -1,12 +1,12 @@
 package kg.ademity.user_service.account.service;
 
 import jakarta.persistence.EntityNotFoundException;
-import kg.ademity.user_service.account.dto.request.AccountCreateRequest;
-import kg.ademity.user_service.account.dto.request.AccountDepositRequest;
-import kg.ademity.user_service.account.dto.request.AccountWithdrawRequest;
-import kg.ademity.user_service.account.dto.request.DebitCreditRequest;
+import kg.ademity.user_service.account.dto.request.*;
+import kg.ademity.user_service.account.dto.response.AccountLimitsResponse;
 import kg.ademity.user_service.account.dto.response.AccountResponse;
 import kg.ademity.user_service.account.dto.response.DebitCreditResponse;
+import kg.ademity.user_service.account.entity.AccountLimits;
+import kg.ademity.user_service.account.repo.AccountLimitsRepository;
 import lombok.extern.slf4j.Slf4j;
 import kg.ademity.user_service.account.entity.Account;
 import kg.ademity.user_service.account.mapper.AccountMapper;
@@ -28,6 +28,7 @@ import java.util.UUID;
 public class AccountService {
 
     private final AccountRepository accountRepository;
+    private final AccountLimitsRepository accountLimitsRepository;
     private final UserRepository userRepository;
     private final AccountMapper accountMapper;
 
@@ -72,6 +73,9 @@ public class AccountService {
                 .build();
 
         Account saved = accountRepository.save(account);
+
+        createDefaultLimits(account);
+
         return accountMapper.from(saved);
     }
 
@@ -182,5 +186,47 @@ public class AccountService {
         Account account = accountRepository.findById(accountId).orElseThrow();
         log.info("Atomic credit {} to account {}", request.amount(), accountId);
         return new DebitCreditResponse(accountId, account.getBalance(), true, "Success");
+    }
+
+
+    // ==================== ACCOUNT LIMITS METHODS ====================
+
+    public AccountLimitsResponse getLimits(UUID accountId) {
+        AccountLimits limits = accountLimitsRepository.findByAccountId(accountId)
+                .orElseThrow(() -> new EntityNotFoundException("Limits not found for account: " + accountId));
+
+        return new AccountLimitsResponse(
+                accountId,
+                limits.getSingleTxLimit(),
+                limits.getDailyLimit(),
+                limits.getCurrency()
+        );
+    }
+
+    @Transactional
+    public AccountLimitsResponse updateLimits(UUID accountId, AccountLimitsUpdateRequest request) {
+        AccountLimits limits = accountLimitsRepository.findByAccountId(accountId)
+                .orElseThrow(() -> new EntityNotFoundException("Limits not found for account: " + accountId));
+
+        limits.setSingleTxLimit(request.singleTxLimit());
+        limits.setDailyLimit(request.dailyLimit());
+        accountLimitsRepository.save(limits);
+        return new AccountLimitsResponse(
+                accountId,
+                limits.getSingleTxLimit(),
+                limits.getDailyLimit(),
+                limits.getCurrency()
+        );
+    }
+
+    private void createDefaultLimits(Account account) {
+        AccountLimits limits = AccountLimits.builder()
+                .account(account)
+                .singleTxLimit(new BigDecimal("10000.00"))
+                .dailyLimit(new BigDecimal("50000.00"))
+                .currency(account.getCurrency())
+                .build();
+
+        accountLimitsRepository.save(limits);
     }
 }

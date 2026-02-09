@@ -12,7 +12,7 @@ import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("Deposit & Withdraw via Transaction Service E2E Tests")
-class DepositWithdrawIT extends BaseIT {
+class DepositWithdrawTest extends BaseTest {
 
     private UserDto user;
     private AccountDto account;

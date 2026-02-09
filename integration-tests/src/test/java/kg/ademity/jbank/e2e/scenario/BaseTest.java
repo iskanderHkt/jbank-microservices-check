@@ -10,9 +10,9 @@ import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
 
-public abstract class BaseIT {
+public abstract class BaseTest {
 
-    protected static final Logger log = LoggerFactory.getLogger(BaseIT.class);
+    protected static final Logger log = LoggerFactory.getLogger(BaseTest.class);
 
     protected static UserClient userClient;
     protected static AccountClient accountClient;

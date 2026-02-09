@@ -157,6 +157,8 @@ services:
       DB_PASSWORD: admin
       CONSUL_HOST: consul
       CONSUL_PORT: 8500
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
     depends_on:
       postgres-transaction:
         condition: service_healthy
@@ -166,6 +168,8 @@ services:
         condition: service_started
       fraud-service:
         condition: service_started
+      redis:
+        condition: service_healthy
     networks:
       - jbank-network
     labels:

@@ -2,6 +2,7 @@ package kg.ademity.transaction_service.transaction.client.dto;
 
 // AccountClientFallback.java - fallback при недоступности user-service
 import kg.ademity.transaction_service.transaction.client.AccountClient;
+import kg.ademity.transaction_service.transaction.dto.response.AccountLimitsResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -39,5 +40,11 @@ public class AccountClientFallback implements AccountClient {
     public DebitCreditResponse credit(UUID accountId, DebitCreditRequest request) {
         log.error("Fallback: user-service unavailable, cannot credit account {}", accountId);
         return new DebitCreditResponse(accountId, null, false, "Service unavailable");
+    }
+
+    @Override
+    public AccountLimitsResponse getLimits(UUID accountId) {
+        log.error("Fallback: cannot get limits for account {}", accountId);
+        return null;
     }
 }

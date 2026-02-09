@@ -64,4 +64,16 @@ public class TransactionControllerAdvice {
                 .collect(Collectors.joining(", "));
         return new ErrorResponse(400, message, LocalDateTime.now());
     }
+
+    @ExceptionHandler(LimitExceededException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleLimitExceeded(LimitExceededException e) {
+        return new ErrorResponse(400, e.getMessage(), LocalDateTime.now());
+    }
+
+    @ExceptionHandler(DailyLimitExceededException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleDailyLimitExceeded(DailyLimitExceededException e) {
+        return new ErrorResponse(400, e.getMessage(), LocalDateTime.now());
+    }
 }

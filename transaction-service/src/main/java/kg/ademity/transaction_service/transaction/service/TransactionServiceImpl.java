@@ -9,14 +9,12 @@ import kg.ademity.transaction_service.transaction.client.fraud.FraudClient;
 import kg.ademity.transaction_service.transaction.dto.request.TransactionDepositRequest;
 import kg.ademity.transaction_service.transaction.dto.request.TransactionWithdrawRequest;
 import kg.ademity.transaction_service.transaction.dto.request.TransferRequest;
+import kg.ademity.transaction_service.transaction.dto.response.AccountLimitsResponse;
 import kg.ademity.transaction_service.transaction.dto.response.TransactionResponse;
 import kg.ademity.transaction_service.transaction.entity.Transaction;
 import kg.ademity.transaction_service.transaction.entity.TransactionStatus;
 import kg.ademity.transaction_service.transaction.entity.TransactionType;
-import kg.ademity.transaction_service.transaction.exception.AccountNotFoundException;
-import kg.ademity.transaction_service.transaction.exception.InsufficientFundsException;
-import kg.ademity.transaction_service.transaction.exception.SameAccountTransferException;
-import kg.ademity.transaction_service.transaction.exception.TransactionBlockedException;
+import kg.ademity.transaction_service.transaction.exception.*;
 import kg.ademity.transaction_service.transaction.mapper.TransactionMapper;
 import kg.ademity.transaction_service.transaction.repo.TransactionRepository;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +27,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import kg.ademity.transaction_service.transaction.dto.request.TransactionFilterRequest;
-import kg.ademity.transaction_service.transaction.exception.TransactionNotFoundException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -45,6 +42,7 @@ public class TransactionServiceImpl implements TransactionService {
     private final TransactionMapper transactionMapper;
     private final AccountClient accountClient;
     private final FraudClient fraudClient;
+    private final DailyLimitTracker dailyLimitTracker;
 
     // Days for average calculation (should match fraud-service config)
     private static final int UNUSUAL_AMOUNT_DAYS = 30;
@@ -65,6 +63,7 @@ public class TransactionServiceImpl implements TransactionService {
         validateAccountExists(request.toAccountId());
         validateAccountActive(request.fromAccountId());
         validateAccountActive(request.toAccountId());
+        checkLimits(request.fromAccountId(), request.amount());
 
         // Generate transaction ID before fraud check
         UUID transactionId = UUID.randomUUID();
@@ -149,6 +148,8 @@ public class TransactionServiceImpl implements TransactionService {
         Transaction saved = transactionRepository.save(transaction);
         log.info("Transfer completed: {}", saved.getId());
 
+        dailyLimitTracker.increment(request.fromAccountId(), request.amount());
+
         return transactionMapper.toResponse(saved);
     }
 
@@ -193,6 +194,7 @@ public class TransactionServiceImpl implements TransactionService {
 
         validateAccountExists(request.fromAccountId());
         validateAccountActive(request.fromAccountId());
+        checkLimits(request.fromAccountId(), request.amount());
 
         DebitCreditResponse debitResult = accountClient.debit(
                 request.fromAccountId(),
@@ -219,6 +221,8 @@ public class TransactionServiceImpl implements TransactionService {
 
         Transaction saved = transactionRepository.save(transaction);
         log.info("Withdrawal completed: {}", saved.getId());
+
+        dailyLimitTracker.increment(request.fromAccountId(), request.amount());
 
         return transactionMapper.toResponse(saved);
     }
@@ -262,6 +266,25 @@ public class TransactionServiceImpl implements TransactionService {
     private void validateAccountActive(UUID accountId) {
         if (!accountClient.isActive(accountId)) {
             throw new IllegalStateException("Account is inactive: " + accountId);
+        }
+    }
+
+    private void checkLimits(UUID accountId, BigDecimal amount) {
+        AccountLimitsResponse limits = accountClient.getLimits(accountId);
+        if (limits == null) {
+            log.warn("Could not fetch limits for account {}, skipping limit check", accountId);
+            return; // fail-open если user-service недоступен
+        }
+
+        // 1. Проверка single_tx_limit
+        if (amount.compareTo(limits.singleTxLimit()) > 0) {
+            throw new LimitExceededException(accountId, amount, limits.singleTxLimit());
+        }
+
+        // 2. Проверка daily_limit
+        BigDecimal dailySpent = dailyLimitTracker.getDailySpent(accountId);
+        if (dailySpent.add(amount).compareTo(limits.dailyLimit()) > 0) {
+            throw new DailyLimitExceededException(accountId, dailySpent, amount, limits.dailyLimit());
         }
     }
 }

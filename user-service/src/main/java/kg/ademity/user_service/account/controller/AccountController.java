@@ -6,10 +6,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import kg.ademity.user_service.account.dto.request.AccountCreateRequest;
-import kg.ademity.user_service.account.dto.request.AccountDepositRequest;
-import kg.ademity.user_service.account.dto.request.AccountWithdrawRequest;
-import kg.ademity.user_service.account.dto.request.DebitCreditRequest;
+import kg.ademity.user_service.account.dto.request.*;
+import kg.ademity.user_service.account.dto.response.AccountLimitsResponse;
 import kg.ademity.user_service.account.dto.response.AccountResponse;
 import kg.ademity.user_service.account.dto.response.DebitCreditResponse;
 import kg.ademity.user_service.account.service.AccountService;
@@ -188,4 +186,19 @@ public class AccountController {
         accountService.delete(accountId);
         return ResponseEntity.noContent().build();
     }
+
+    // ==================== ACCOUNT LIMITS ENDPOINTS ====================
+
+    @GetMapping("/{accountId}/limits")
+    public ResponseEntity<AccountLimitsResponse> getLimits(@PathVariable UUID accountId) {
+        return ResponseEntity.ok(accountService.getLimits(accountId));
+    }
+
+    @PutMapping("/{accountId}/limits")
+    public ResponseEntity<AccountLimitsResponse> updateLimits(
+            @PathVariable UUID accountId,
+            @Valid @RequestBody AccountLimitsUpdateRequest request) {
+        return ResponseEntity.ok(accountService.updateLimits(accountId, request));
+    }
+
 }

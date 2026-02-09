@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @TestMethodOrder(OrderAnnotation.class)
 @DisplayName("User Service E2E Tests")
-class UserFlowIT extends BaseIT {
+class UserFlowTest extends BaseTest {
 
     @Test
     @Order(1)
