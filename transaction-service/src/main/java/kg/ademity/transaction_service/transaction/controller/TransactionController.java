@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -27,10 +28,10 @@ public class TransactionController {
     private final TransactionService transactionService;
 
     @PostMapping("/transfer")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Transfer between accounts")
-    public TransactionResponse transfer(@Valid @RequestBody TransferRequest request) {
-        return transactionService.transfer(request);
+    @Operation(summary = "Transfer between accounts (async)")
+    public ResponseEntity<TransactionResponse> transfer(@Valid @RequestBody TransferRequest request) {
+        TransactionResponse response = transactionService.initiateTransfer(request);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }
 
     @PostMapping("/deposit")

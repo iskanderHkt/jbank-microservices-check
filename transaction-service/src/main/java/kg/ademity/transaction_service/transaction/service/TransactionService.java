@@ -14,6 +14,8 @@ import java.util.UUID;
 public interface TransactionService {
     TransactionResponse transfer(TransferRequest request);
 
+    TransactionResponse initiateTransfer(TransferRequest request);
+
     TransactionResponse deposit(TransactionDepositRequest request);
 
     TransactionResponse withdraw(TransactionWithdrawRequest request);

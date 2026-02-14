@@ -19,6 +19,7 @@
         <module name="fraud-service" />
         <module name="transaction-service" />
         <module name="user-service" />
+        <module name="notification-service" />
       </profile>
     </annotationProcessing>
   </component>
@@ -26,6 +27,7 @@
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
       <module name="fraud-service" options="-parameters" />
       <module name="jbank-integration-tests" options="--enable-preview" />
+      <module name="notification-service" options="-parameters" />
       <module name="transaction-service" options="-parameters" />
       <module name="user-service" options="-parameters" />
     </option>

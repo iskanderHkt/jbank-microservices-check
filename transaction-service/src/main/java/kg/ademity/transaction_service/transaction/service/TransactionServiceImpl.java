@@ -1,11 +1,16 @@
 package kg.ademity.transaction_service.transaction.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import kg.ademity.transaction_service.outbox.entity.OutboxEvent;
+import kg.ademity.transaction_service.outbox.repo.OutboxRepository;
 import kg.ademity.transaction_service.transaction.client.AccountClient;
 import kg.ademity.transaction_service.transaction.client.dto.DebitCreditRequest;
 import kg.ademity.transaction_service.transaction.client.dto.DebitCreditResponse;
 import kg.ademity.transaction_service.transaction.client.fraud.FraudCheckRequest;
 import kg.ademity.transaction_service.transaction.client.fraud.FraudCheckResponse;
 import kg.ademity.transaction_service.transaction.client.fraud.FraudClient;
+import kg.ademity.transaction_service.transaction.dto.TransactionEvent;
 import kg.ademity.transaction_service.transaction.dto.request.TransactionDepositRequest;
 import kg.ademity.transaction_service.transaction.dto.request.TransactionWithdrawRequest;
 import kg.ademity.transaction_service.transaction.dto.request.TransferRequest;
@@ -28,6 +33,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import kg.ademity.transaction_service.transaction.dto.request.TransactionFilterRequest;
 
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -43,9 +51,62 @@ public class TransactionServiceImpl implements TransactionService {
     private final AccountClient accountClient;
     private final FraudClient fraudClient;
     private final DailyLimitTracker dailyLimitTracker;
+    private final OutboxRepository outboxRepository;
+    private final ObjectMapper objectMapper;
+    private final TransferProcessor transferProcessor;
 
     // Days for average calculation (should match fraud-service config)
     private static final int UNUSUAL_AMOUNT_DAYS = 30;
+
+    @Override
+    @Transactional
+    public TransactionResponse initiateTransfer(TransferRequest request) {
+        log.info("Initiating async transfer: {} -> {}, amount: {}",
+                request.fromAccountId(), request.toAccountId(), request.amount());
+
+        // Fast validation: cannot transfer to self
+        if (request.fromAccountId().equals(request.toAccountId())) {
+            throw new SameAccountTransferException();
+        }
+
+        // Check account existence and status
+        validateAccountExists(request.fromAccountId());
+        validateAccountExists(request.toAccountId());
+        validateAccountActive(request.fromAccountId());
+        validateAccountActive(request.toAccountId());
+
+        // Check limits synchronously (fast-fail)
+        checkLimits(request.fromAccountId(), request.amount());
+
+        // Save PENDING transaction
+        UUID transactionId = UUID.randomUUID();
+        Transaction transaction = Transaction.builder()
+                .id(transactionId)
+                .fromAccountId(request.fromAccountId())
+                .toAccountId(request.toAccountId())
+                .amount(request.amount())
+                .type(TransactionType.TRANSFER)
+                .status(TransactionStatus.PENDING)
+                .description(request.description())
+                .build();
+
+        Transaction saved = transactionRepository.save(transaction);
+
+        // Save outbox event in same transaction
+        saveToOutbox(saved, "transaction.initiated");
+
+        log.info("Transfer initiated: {}, triggering async processing", saved.getId());
+
+        // Trigger async processing AFTER transaction commits (so the row is visible)
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                transferProcessor.processAsync(transactionId);
+            }
+        });
+
+        return transactionMapper.toResponse(saved);
+    }
 
     @Override
     @Transactional
@@ -257,6 +318,26 @@ public class TransactionServiceImpl implements TransactionService {
         ).map(transactionMapper::toResponse);
     }
 
+    void saveToOutbox(Transaction transaction, String eventType) {
+        try {
+            TransactionEvent event = TransactionEvent.from(transaction);
+            String payload = objectMapper.writeValueAsString(event);
+
+            OutboxEvent outboxEvent = OutboxEvent.builder()
+                    .id(UUID.randomUUID())
+                    .aggregateType("Transaction")
+                    .aggregateId(transaction.getId())
+                    .eventType(eventType)
+                    .payload(payload)
+                    .build();
+
+            outboxRepository.save(outboxEvent);
+            log.debug("Outbox event saved: {} for transaction {}", eventType, transaction.getId());
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException("Failed to serialize transaction event", e);
+        }
+    }
+
     private void validateAccountExists(UUID accountId) {
         if (!accountClient.existsById(accountId)) {
             throw new AccountNotFoundException("Account not found: " + accountId);
@@ -269,7 +350,7 @@ public class TransactionServiceImpl implements TransactionService {
         }
     }
 
-    private void checkLimits(UUID accountId, BigDecimal amount) {
+    void checkLimits(UUID accountId, BigDecimal amount) {
         AccountLimitsResponse limits = accountClient.getLimits(accountId);
         if (limits == null) {
             log.warn("Could not fetch limits for account {}, skipping limit check", accountId);
