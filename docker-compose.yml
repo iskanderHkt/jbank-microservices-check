@@ -138,10 +138,6 @@ services:
         condition: service_healthy
     networks:
       - jbank-network
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.user-service.rule=PathPrefix(`/api/users`) || PathPrefix(`/api/accounts`)"
-      - "traefik.http.services.user-service.loadbalancer.server.port=8081"
 
   fraud-service:
     build:
@@ -167,10 +163,6 @@ services:
         condition: service_healthy
     networks:
       - jbank-network
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.fraud-service.rule=PathPrefix(`/api/fraud`) || PathPrefix(`/api/admin/fraud`)"
-      - "traefik.http.services.fraud-service.loadbalancer.server.port=8083"
 
   transaction-service:
     build:
@@ -205,10 +197,6 @@ services:
         condition: service_healthy
     networks:
       - jbank-network
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.transaction-service.rule=PathPrefix(`/api/transactions`)"
-      - "traefik.http.services.transaction-service.loadbalancer.server.port=8082"
 
   notification-service:
     build:
@@ -229,10 +217,6 @@ services:
         condition: service_healthy
     networks:
       - jbank-network
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.notification-service.rule=PathPrefix(`/api/notifications`)"
-      - "traefik.http.services.notification-service.loadbalancer.server.port=8084"
 
   # ============ API GATEWAY ============
 
@@ -242,14 +226,15 @@ services:
     command:
       - "--api.dashboard=true"
       - "--api.insecure=true"
-      - "--providers.docker=true"
-      - "--providers.docker.exposedbydefault=false"
+      - "--providers.file.filename=/etc/traefik/dynamic.yml"
+      - "--providers.file.watch=true"
       - "--entrypoints.web.address=:80"
+      - "--accesslog=true"
     ports:
       - "80:80"
       - "8080:8080"  # Dashboard
     volumes:
-      - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock:ro
+      - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
     networks:
       - jbank-network
     depends_on:

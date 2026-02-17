@@ -1,0 +1,46 @@
+http:
+  routers:
+    user-service:
+      rule: "PathPrefix(`/api/users`) || PathPrefix(`/api/accounts`)"
+      entryPoints:
+        - web
+      service: user-service
+
+    transaction-service:
+      rule: "PathPrefix(`/api/transactions`)"
+      entryPoints:
+        - web
+      service: transaction-service
+
+    fraud-service:
+      rule: "PathPrefix(`/api/fraud`) || PathPrefix(`/api/admin/fraud`)"
+      entryPoints:
+        - web
+      service: fraud-service
+
+    notification-service:
+      rule: "PathPrefix(`/api/notifications`)"
+      entryPoints:
+        - web
+      service: notification-service
+
+  services:
+    user-service:
+      loadBalancer:
+        servers:
+          - url: "http://user-service:8081"
+
+    transaction-service:
+      loadBalancer:
+        servers:
+          - url: "http://transaction-service:8082"
+
+    fraud-service:
+      loadBalancer:
+        servers:
+          - url: "http://fraud-service:8083"
+
+    notification-service:
+      loadBalancer:
+        servers:
+          - url: "http://notification-service:8084"

@@ -9,6 +9,7 @@
         <option value="$PROJECT_DIR$/fraud-service/pom.xml" />
         <option value="$PROJECT_DIR$/integration-tests/pom.xml" />
         <option value="$PROJECT_DIR$/notification-service/pom.xml" />
+        <option value="$PROJECT_DIR$/integration-test-service/pom.xml" />
       </list>
     </option>
   </component>
