@@ -195,6 +195,10 @@ class FullJourneyTest extends BaseTest {
         AccountDto wealthyAccount = accountClient.createCheckingAccount(wealthy.id());
         AccountDto merchantAccount = accountClient.createCheckingAccount(merchant.id());
 
+        // Raise limits so high-value transfers aren't blocked by limit checks
+        accountClient.updateLimits(wealthyAccount.id(),
+                new BigDecimal("100000.00"), new BigDecimal("500000.00"));
+
         // Large initial deposit
         transactionClient.deposit(wealthyAccount.id(), 100000.00);
 

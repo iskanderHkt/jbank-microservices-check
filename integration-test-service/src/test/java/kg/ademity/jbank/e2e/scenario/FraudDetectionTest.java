@@ -28,6 +28,10 @@ class FraudDetectionTest extends BaseTest {
         senderAccount = accountClient.createCheckingAccount(sender.id());
         receiverAccount = accountClient.createCheckingAccount(receiver.id());
 
+        // Raise limits so fraud tests aren't blocked by limit checks
+        accountClient.updateLimits(senderAccount.id(),
+                new BigDecimal("100000.00"), new BigDecimal("500000.00"));
+
         // Fund with large amount for fraud testing
         accountClient.deposit(senderAccount.id(), 100000.00);
 

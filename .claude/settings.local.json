@@ -16,7 +16,8 @@
       "Bash(echo:*)",
       "Bash(ls:*)",
       "Bash(git mv:*)",
-      "Bash(ren:*)"
+      "Bash(ren:*)",
+      "Bash(grep:*)"
     ]
   }
 }

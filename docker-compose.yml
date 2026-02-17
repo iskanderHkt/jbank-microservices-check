@@ -130,6 +130,7 @@ services:
       DB_PASSWORD: admin
       CONSUL_HOST: consul
       CONSUL_PORT: 8500
+      JAVA_OPTS: "-Xmx256m -Xms128m"
     depends_on:
       postgres-user:
         condition: service_healthy
@@ -156,6 +157,7 @@ services:
       MONGO_PORT: 27017
       CONSUL_HOST: consul
       CONSUL_PORT: 8500
+      JAVA_OPTS: "-Xmx256m -Xms128m"
     depends_on:
       redis:
         condition: service_healthy
@@ -187,6 +189,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JAVA_OPTS: "-Xmx384m -Xms128m"
     depends_on:
       postgres-transaction:
         condition: service_healthy
@@ -218,6 +221,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       CONSUL_HOST: consul
       CONSUL_PORT: 8500
+      JAVA_OPTS: "-Xmx192m -Xms64m"
     depends_on:
       kafka:
         condition: service_healthy

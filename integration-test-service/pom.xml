@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>kg.ademity</groupId>
-    <artifactId>jbank-integration-tests</artifactId>
+    <artifactId>integration-test-service</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>JBank Integration Tests</name>
     <description>E2E integration tests for JBank microservices</description>
