@@ -172,4 +172,39 @@ class TransferFlowTest extends BaseTest {
 
         log.info("Bidirectional transfers completed");
     }
+
+    @Test
+    @DisplayName("Transfer should return 202 PENDING and eventually complete")
+    void transfer_shouldReturnPendingThenComplete() {
+        // When - initiate async transfer
+        TransactionDto pending = transactionClient.transferAsync(
+                senderAccount.id(), receiverAccount.id(), 500.00);
+
+        // Then - should be PENDING initially
+        assertThat(pending).isNotNull();
+        assertThat(pending.id()).isNotNull();
+        assertThat(pending.status()).isEqualTo("PENDING");
+        assertThat(pending.type()).isEqualTo("TRANSFER");
+
+        log.info("Transfer initiated with PENDING status: {}", pending.id());
+
+        // Poll until completed
+        TransactionDto completed = transactionClient.waitForCompletion(pending.id(), 10000);
+
+        assertThat(completed.status()).isEqualTo("COMPLETED");
+        assertThat(completed.completedAt()).isNotNull();
+        assertThat(completed.amount()).isEqualByComparingTo(new BigDecimal("500.00"));
+
+        log.info("Transfer completed: {}", completed.id());
+
+        // Verify balances
+        AccountDto senderAfter = accountClient.getAccount(senderAccount.id());
+        AccountDto receiverAfter = accountClient.getAccount(receiverAccount.id());
+
+        assertThat(senderAfter.balance()).isEqualByComparingTo(new BigDecimal("9500.00"));
+        assertThat(receiverAfter.balance()).isEqualByComparingTo(new BigDecimal("500.00"));
+
+        log.info("Balances verified: sender={}, receiver={}",
+                senderAfter.balance(), receiverAfter.balance());
+    }
 }

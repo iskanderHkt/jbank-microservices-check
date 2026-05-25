@@ -8,6 +8,8 @@ import kg.ademity.fraud_service.model.FraudDecision;
 import kg.ademity.fraud_service.model.RuleResult;
 import kg.ademity.fraud_service.repository.FraudCheckRepository;
 import kg.ademity.fraud_service.rule.FraudRule;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.instrumentation.annotations.WithSpan;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -45,6 +47,7 @@ public class FraudDetectionService {
      * @param request FraudCheckRequest containing all transaction data
      * @return FraudCheckResult with decision and triggered rules
      */
+    @WithSpan("fraud.check")
     public FraudCheckResult checkTransaction(FraudCheckRequest request) {
         LocalDateTime timestamp = request.getTimestampOrNow();
 
@@ -75,6 +78,10 @@ public class FraudDetectionService {
                 decision,
                 timestamp
         );
+
+        Span.current().setAttribute("transaction.id", request.transactionId().toString());
+        Span.current().setAttribute("fraud.score", totalScore);
+        Span.current().setAttribute("fraud.decision", decision.name());
 
         // Save to MongoDB for audit trail
         saveCheckResult(result);

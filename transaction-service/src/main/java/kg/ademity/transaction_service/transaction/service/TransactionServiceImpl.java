@@ -22,6 +22,9 @@ import kg.ademity.transaction_service.transaction.entity.TransactionType;
 import kg.ademity.transaction_service.transaction.exception.*;
 import kg.ademity.transaction_service.transaction.mapper.TransactionMapper;
 import kg.ademity.transaction_service.transaction.repo.TransactionRepository;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.instrumentation.annotations.WithSpan;
+import io.opentelemetry.instrumentation.annotations.SpanAttribute;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -60,6 +63,7 @@ public class TransactionServiceImpl implements TransactionService {
 
     @Override
     @Transactional
+    @WithSpan("transfer.initiate")
     public TransactionResponse initiateTransfer(TransferRequest request) {
         log.info("Initiating async transfer: {} -> {}, amount: {}",
                 request.fromAccountId(), request.toAccountId(), request.amount());
@@ -91,6 +95,9 @@ public class TransactionServiceImpl implements TransactionService {
                 .build();
 
         Transaction saved = transactionRepository.save(transaction);
+
+        Span.current().setAttribute("transaction.id", transactionId.toString());
+        Span.current().setAttribute("transaction.amount", request.amount().doubleValue());
 
         // Save outbox event in same transaction
         saveToOutbox(saved, "transaction.initiated");

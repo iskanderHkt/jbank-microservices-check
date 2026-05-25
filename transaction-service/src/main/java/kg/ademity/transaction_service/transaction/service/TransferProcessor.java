@@ -14,6 +14,9 @@ import kg.ademity.transaction_service.transaction.dto.TransactionEvent;
 import kg.ademity.transaction_service.transaction.entity.Transaction;
 import kg.ademity.transaction_service.transaction.entity.TransactionStatus;
 import kg.ademity.transaction_service.transaction.repo.TransactionRepository;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.instrumentation.annotations.WithSpan;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -40,8 +43,11 @@ public class TransferProcessor {
 
     @Async
     @Transactional
+    @WithSpan("transfer.processing")
     public void processAsync(UUID transactionId) {
         log.info("Async processing started for transaction: {}", transactionId);
+        Span span = Span.current();
+        span.setAttribute("transaction.id", transactionId.toString());
 
         Transaction tx = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new IllegalStateException("Transaction not found: " + transactionId));
@@ -67,11 +73,13 @@ public class TransferProcessor {
             );
 
             FraudCheckResponse fraudResult = fraudClient.checkTransaction(fraudRequest);
+            span.setAttribute("fraud.decision", fraudResult.decision().name());
 
             if (fraudResult.decision() == FraudCheckResponse.FraudDecision.BLOCKED) {
                 tx.setStatus(TransactionStatus.BLOCKED);
                 transactionRepository.save(tx);
                 saveOutboxEvent(tx, "transaction.blocked");
+                span.setAttribute("transaction.status", "BLOCKED");
                 log.info("Transaction {} blocked by fraud detection", transactionId);
                 return;
             }
@@ -113,11 +121,15 @@ public class TransferProcessor {
             saveOutboxEvent(tx, "transaction.completed");
 
             dailyLimitTracker.increment(tx.getFromAccountId(), tx.getAmount());
+            span.setAttribute("transaction.status", "COMPLETED");
 
             log.info("Transaction {} completed successfully", transactionId);
 
         } catch (Exception e) {
             log.error("Error processing transaction {}: {}", transactionId, e.getMessage(), e);
+            span.recordException(e);
+            span.setStatus(StatusCode.ERROR, e.getMessage());
+            span.setAttribute("transaction.status", "FAILED");
             tx.setStatus(TransactionStatus.FAILED);
             transactionRepository.save(tx);
             saveOutboxEvent(tx, "transaction.failed");

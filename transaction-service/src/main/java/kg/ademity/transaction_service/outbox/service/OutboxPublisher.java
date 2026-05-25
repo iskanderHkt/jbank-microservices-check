@@ -3,6 +3,8 @@ package kg.ademity.transaction_service.outbox.service;
 import kg.ademity.transaction_service.outbox.entity.OutboxEvent;
 import kg.ademity.transaction_service.outbox.entity.OutboxStatus;
 import kg.ademity.transaction_service.outbox.repo.OutboxRepository;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.instrumentation.annotations.WithSpan;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,8 +28,10 @@ public class OutboxPublisher {
     private int maxRetries;
 
     @Scheduled(fixedDelayString = "${outbox.publisher.interval:1000}")
+    @WithSpan("outbox.publish")
     public void publishPendingEvents() {
         List<OutboxEvent> pendingEvents = outboxRepository.findByStatusOrderByCreatedAtAsc(OutboxStatus.PENDING);
+        Span.current().setAttribute("outbox.events.count", pendingEvents.size());
 
         for (OutboxEvent event : pendingEvents) {
             publishEvent(event);
@@ -35,7 +39,10 @@ public class OutboxPublisher {
     }
 
     @Transactional
+    @WithSpan("outbox.publish.event")
     public void publishEvent(OutboxEvent event) {
+        Span.current().setAttribute("outbox.topic", event.getEventType());
+        Span.current().setAttribute("outbox.event.id", event.getId().toString());
         try {
             kafkaTemplate.send(event.getEventType(), event.getAggregateId().toString(), event.getPayload())
                     .whenComplete((result, ex) -> {

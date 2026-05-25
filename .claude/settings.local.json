@@ -19,7 +19,10 @@
       "Bash(ren:*)",
       "Bash(grep:*)",
       "Bash(docker-compose ps:*)",
-      "Bash(docker-compose up:*)"
+      "Bash(docker-compose up:*)",
+      "WebSearch",
+      "Bash(java -jar:*)",
+      "Bash(./mvnw dependency:tree:*)"
     ]
   }
 }

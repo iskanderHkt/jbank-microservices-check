@@ -87,6 +87,16 @@ services:
       timeout: 5s
       retries: 5
 
+  jaeger:
+    image: jaegertracing/jaeger:2.15.0
+    container_name: jbank-jaeger
+    ports:
+      - "16686:16686"   # Jaeger UI
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP
+    networks:
+      - jbank-network
+
   kafka:
     image: apache/kafka:4.0.0
     container_name: jbank-kafka
@@ -130,6 +140,7 @@ services:
       DB_PASSWORD: admin
       CONSUL_HOST: consul
       CONSUL_PORT: 8500
+      JAEGER_HOST: jaeger
       JAVA_OPTS: "-Xmx256m -Xms128m"
     depends_on:
       postgres-user:
@@ -153,6 +164,7 @@ services:
       MONGO_PORT: 27017
       CONSUL_HOST: consul
       CONSUL_PORT: 8500
+      JAEGER_HOST: jaeger
       JAVA_OPTS: "-Xmx256m -Xms128m"
     depends_on:
       redis:
@@ -181,6 +193,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JAEGER_HOST: jaeger
       JAVA_OPTS: "-Xmx384m -Xms128m"
     depends_on:
       postgres-transaction:
@@ -209,6 +222,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       CONSUL_HOST: consul
       CONSUL_PORT: 8500
+      JAEGER_HOST: jaeger
       JAVA_OPTS: "-Xmx192m -Xms64m"
     depends_on:
       kafka:
